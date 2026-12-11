@@ -1,0 +1,13 @@
+{
+  "name": "pea-meter-audit",
+  "version": "1.0.0",
+  "description": "PEA Electrical Meter Inventory Audit Web Application (ระบบตรวจนับมิเตอร์คงคลัง การไฟฟ้าส่วนภูมิภาค)",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

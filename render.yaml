@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: pea-meter-audit
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: "node server.mjs"
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0

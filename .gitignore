@@ -1,0 +1,6 @@
+node_modules/
+data/
+.DS_Store
+server.log
+server_error.log
+.env

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#540345" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>PEA Meter Audit | ระบบตรวจนับมิเตอร์คงคลัง การไฟฟ้าส่วนภูมิภาค (กฟภ.)</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="app-header no-print">
+    <div class="header-inner">
+      <div class="brand-row">
+        <div class="brand">
+          <div class="brand-logo">PEA</div>
+          <div class="brand-title">
+            <h1>ระบบตรวจนับมิเตอร์คงคลัง (PEA Meter Audit)</h1>
+            <p>กฟภ. • เทียบตัวตั้ง SAP/Excel กับสแกนบาร์โค้ด & กรอก PEA No. หน้างาน</p>
+          </div>
+        </div>
+        <button class="btn btn-ghost-light mobile-menu-btn" id="btnToggleMobileMenu" aria-expanded="false">
+          ☰ เมนู
+        </button>
+      </div>
+
+      <div class="header-actions" id="headerActions">
+        <button class="btn btn-gold" id="btnLoadDemo" title="โหลดข้อมูลตัวอย่างมิเตอร์ กฟภ. เพื่อทดสอบทันที">
+          ⚡ โหลดข้อมูลตัวอย่าง กฟภ.
+        </button>
+        <button class="btn btn-ghost-light" id="btnManualPeaHeader" title="กรอกหรือเพิ่ม PEA No. ด้วยตนเองกรณีสแกนบาร์โค้ดไม่ได้">
+          ✍️ เพิ่ม PEA No. เอง
+        </button>
+        <button class="btn btn-ghost-light" id="btnMobileConnect" title="ดูลิงก์เปิดใช้งานบนมือถือผ่าน Wi-Fi เดียวกัน">
+          📱 เปิดบนมือถือ
+        </button>
+        <button class="btn btn-ghost-light" id="btnShowBarcodes" title="สร้างบาร์โค้ด Code 128 สำหรับติดฉลาก/ทดสอบสแกน">
+          🏷️ ฉลากบาร์โค้ด
+        </button>
+        <button class="btn btn-ghost-light" id="btnExportXlsx">
+          📊 Export Excel
+        </button>
+        <button class="btn btn-ghost-light" id="btnExportCsv">
+          📄 Export CSV
+        </button>
+        <button class="btn btn-ghost-light" id="btnPrintReport">
+          🖨️ พิมพ์ใบสรุป กฟภ.
+        </button>
+        <button class="btn btn-ghost-light" id="btnSettings">
+          ⚙️ ตั้งค่าเกณฑ์
+        </button>
+        <button class="btn btn-ghost-light" id="btnToggleDark" title="สลับโหมดสว่าง/มืด">
+          🌓
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container no-print">
+    <!-- Audit Session Metadata Bar -->
+    <section class="session-bar">
+      <div class="session-meta-items" id="sessionMetaDisplay"></div>
+      <div class="session-bar-actions">
+        <button class="btn btn-outline btn-sm" id="btnEditSession">✏️ แก้ไขรอบตรวจ</button>
+        <button class="btn btn-outline btn-sm" id="btnSavedSessions">💾 ประวัติบนเครื่อง</button>
+        <button class="btn btn-danger btn-sm" id="btnResetAudit">🗑️ ล้างผลสแกน</button>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- Main 2-Column Workspace -->
+    <section class="workspace-grid">
+      <!-- LEFT COLUMN: Upload Master + Barcode Scanner + Breakdown -->
+      <div class="stack">
+        <!-- Step 2 first on Mobile? Keep logical order, mobile dock jumps smoothly -->
+        <!-- Step 1: Upload Master Data -->
+        <div class="card">
+          <div class="card-header">
+            <h2>1. นำเข้าข้อมูลตัวตั้ง (Master Data)</h2>
+            <a href="/samples/pea_master_sample.csv" download class="btn btn-outline btn-sm">⬇️ ตัวอย่าง CSV</a>
+          </div>
+          <div class="card-body">
+            <div class="dropzone" id="masterDropzone">
+              <div style="font-size:24px;">📂</div>
+              <strong>คลิกเลือกไฟล์ หรือลากไฟล์วางที่นี่</strong>
+              <p>รองรับ <code>.xlsx</code> (Excel), <code>.csv</code>, <code>.tsv</code>, <code>.txt</code> (UTF-8 / Windows-874)</p>
+              <input type="file" id="masterFileInput" accept=".xlsx,.csv,.tsv,.txt" hidden />
+            </div>
+
+            <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="btnPasteMaster" style="flex:1;">📋 วางจาก SAP / Excel</button>
+              <button class="btn btn-outline btn-sm" id="btnAddMasterDirect" style="flex:1;">➕ เพิ่ม PEA No. เข้าตัวตั้ง</button>
+              <button class="btn btn-outline btn-sm" id="btnRemapColumns" disabled>🔧 คอลัมน์</button>
+            </div>
+            <div id="masterStatusInfo" style="margin-top:10px; font-size:12px; color:var(--text-muted);"></div>
+          </div>
+        </div>
+
+        <!-- Step 2: Barcode Scanning & Manual PEA No. Console -->
+        <div class="card" id="scannerSection">
+          <div class="card-header">
+            <h2>2. สแกนบาร์โค้ด / กรอก PEA No.</h2>
+            <label style="font-size:12px; display:flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="chkSound" checked /> เสียงเตือน
+            </label>
+          </div>
+          <div class="card-body">
+            <div class="scan-input-wrap">
+              <input
+                type="text"
+                id="barcodeInput"
+                class="scan-input"
+                placeholder="ยิงบาร์โค้ด หรือพิมพ์ PEA No..."
+                autocomplete="off"
+                inputmode="text"
+              />
+              <button class="btn btn-primary" id="btnScanSubmit">ตรวจ</button>
+            </div>
+
+            <div class="scan-action-row">
+              <button class="btn btn-gold btn-sm" id="btnOpenManualPea" style="flex:1;">
+                ✍️ กรอก/เพิ่ม PEA No. เอง (สแกนไม่ได้)
+              </button>
+              <button class="btn btn-outline btn-sm" id="btnToggleCamera">📷 กล้องสด</button>
+              <button class="btn btn-outline btn-sm" id="btnPhotoBarcode" title="ถ่ายภาพบาร์โค้ดจากกล้องมือถือ">📸 ถ่ายภาพ</button>
+              <button class="btn btn-outline btn-sm" id="btnBatchScan">📥 ชุดสแกน</button>
+              <input type="file" id="photoBarcodeInput" accept="image/*" capture="environment" hidden />
+            </div>
+
+            <div style="margin-top:8px;">
+              <label style="font-size:12px; color:var(--text-muted); display:flex; align-items:center; gap:5px; cursor:pointer;">
+                <input type="checkbox" id="chkAutoFocus" checked /> ล็อกโฟกัสช่องสแกนอัตโนมัติ (USB Scanner)
+              </label>
+            </div>
+
+            <!-- Camera Preview -->
+            <div class="camera-box hidden" id="cameraBox">
+              <video id="cameraVideo" playsinline muted></video>
+              <div class="camera-guide"></div>
+              <div style="padding:8px; background:rgba(15,23,42,0.85); color:#fff; font-size:12px; display:flex; justify-content:space-between; align-items:center;">
+                <span id="cameraStatusText">กำลังส่องหาบาร์โค้ด (Code 128 / Code 39 / QR)...</span>
+                <button class="btn btn-danger btn-sm" id="btnStopCamera">ปิดกล้อง</button>
+              </div>
+            </div>
+
+            <!-- Physical Condition Inspection Pills -->
+            <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+              <div style="font-size:12px; font-weight:700; color:var(--text-muted);">
+                สภาพทางกายภาพหน้างาน (กดปุ่ม หรือ F1–F5):
+              </div>
+              <div class="condition-grid" id="conditionPills"></div>
+              <div class="two-col-inputs">
+                <input type="text" id="actualLocationInput" class="input-sm" placeholder="ชั้นวางจริง (ถ้าต่างจากระบบ)" />
+                <input type="text" id="inspectorNoteInput" class="input-sm" placeholder="หมายเหตุหน้างาน (เช่น บาร์โค้ดซีด)" />
+              </div>
+            </div>
+
+            <!-- Live Scan Feedback Banner -->
+            <div id="scanFeedbackArea"></div>
+          </div>
+        </div>
+
+        <!-- Engineering Breakdown Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2>3. สรุปตามประเภทมิเตอร์ & ข้อตรวจพบ</h2>
+          </div>
+          <div class="card-body" id="engineeringBreakdown"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: Comparison Table & Audit Findings -->
+      <div class="card" id="tableSection">
+        <div class="card-header">
+          <h2>ตารางเปรียบเทียบผลการตรวจนับมิเตอร์</h2>
+          <div id="tableSummaryCount" style="font-size:12px; color:var(--text-muted);"></div>
+        </div>
+
+        <div class="tabs" id="auditTabs"></div>
+
+        <div class="filter-bar">
+          <input type="text" id="searchInput" class="input-sm grow" placeholder="ค้นหา เลขมิเตอร์ PEA, Serial, รหัสพัสดุ, ยี่ห้อ, ชั้นวาง..." />
+          <select id="filterCategory" class="select-sm">
+            <option value="ALL">ทุกประเภทมิเตอร์</option>
+          </select>
+          <select id="filterSysStatus" class="select-sm">
+            <option value="ALL">ทุกสถานะในระบบ</option>
+            <option value="AVLB">คงคลังพร้อมจ่าย (AVLB)</option>
+            <option value="CALB">รอสอบเทียบ (CALB)</option>
+            <option value="DMGD">ชำรุด/รอจำหน่าย (DMGD)</option>
+            <option value="INST">ติดตั้งใช้งานแล้ว (INST)</option>
+            <option value="RETD">จำหน่ายออกจากบัญชี (RETD)</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table id="auditTable">
+            <thead id="auditTableHead"></thead>
+            <tbody id="auditTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Sticky Bottom Action Bar (<= 768px) -->
+  <nav class="mobile-dock no-print" aria-label="เมนูด่วนมือถือ">
+    <button class="dock-btn" id="dockCameraBtn">
+      <span class="dock-icon">📷</span>
+      <span>สแกนกล้อง</span>
+    </button>
+    <button class="dock-btn dock-primary" id="dockManualBtn">
+      <span class="dock-icon">✍️</span>
+      <span>กรอก PEA No.</span>
+    </button>
+    <button class="dock-btn" id="dockPhotoBtn">
+      <span class="dock-icon">📸</span>
+      <span>ถ่ายบาร์โค้ด</span>
+    </button>
+    <button class="dock-btn" id="dockTableBtn">
+      <span class="dock-icon">📋</span>
+      <span>ผลตรวจ</span>
+    </button>
+  </nav>
+
+  <!-- Printable Official PEA Report Area -->
+  <section id="printReportArea"></section>
+
+  <!-- Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">Modal</h3>
+        <button class="btn btn-outline btn-sm" id="modalCloseBtn">✕ ปิด</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
